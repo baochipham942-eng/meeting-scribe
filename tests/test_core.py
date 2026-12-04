@@ -943,3 +943,21 @@ def test_mcp_search_whole_word_and_spelled_acronyms(tmp_path, monkeypatch):
     hits = mcp_server.search_meetings("UAT")
     assert len(hits) == 1 and "U A T" in hits[0]["text"].splitlines()[0]
     assert mcp_server.search_meetings("环境 申请")  # 多词都出现才算
+
+
+def test_asr_skips_empty_track(tmp_path, monkeypatch):
+    import wave
+    from types import SimpleNamespace
+    def wav(name, n):
+        p = tmp_path / name
+        with wave.open(str(p), "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
+            w.writeframes((np.random.default_rng(0).integers(-8000, 8000, n)).astype("<i2").tobytes())
+        return p
+    files = {"app": wav("app.wav", 16000), "mic": wav("mic.wav", 0)}
+    m = SimpleNamespace(meta={"offline": False}, wav=lambda t: files.get(t), meta_path=tmp_path / "meta.json")
+    sent = []
+    monkeypatch.setattr(pipeline, "transcribe_file", lambda cfg, w, tmp, vocab: sent.append(w.name) or [])
+    monkeypatch.setattr(pipeline, "hotwords_vocab", lambda cfg: None)
+    pipeline.asr({}, m)
+    assert sent == ["app.wav"]

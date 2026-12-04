@@ -553,7 +553,7 @@ def asr(cfg: dict, m: Meeting) -> list[dict]:
         if m.meta.get("offline"):  # 线下会：麦克风里是一屋子人，不按「说最多的=我」，交给声纹认
             tracks = [("mic", "现场", None, 0.0)]
         for track, prefix, main, offset in tracks:
-            if not (w := m.wav(track)):
+            if not (w := m.wav(track)) or silent(w):  # 空轨/全程静音不送转写（11-19 切片麦克风轨 0 采样，云端解码失败整场挂掉）
                 continue
             for line in label(transcribe_file(cfg, w, Path(tmp), vocab), track, prefix, main):
                 line["t"] += offset
