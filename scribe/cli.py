@@ -57,9 +57,16 @@ def _launch_agent(label: str, args: list[str], apply: bool, **extra) -> None:
     domain = f"gui/{os.getuid()}"
     if apply:
         plist.parent.mkdir(parents=True, exist_ok=True)
+        import time
         subprocess.run(["launchctl", "bootout", f"{domain}/{label}"], capture_output=True)  # 装过就先卸，重装
         plist.write_bytes(body)
-        subprocess.run(["launchctl", "bootstrap", domain, str(plist)], check=True)
+        for i in range(10):  # 卸载是异步的，没退干净就 bootstrap 会报 5: Input/output error
+            r = subprocess.run(["launchctl", "bootstrap", domain, str(plist)], capture_output=True, text=True)
+            if r.returncode == 0:
+                break
+            time.sleep(1)
+        else:
+            raise SystemExit(f"装 {label} 失败：{r.stderr.strip()}")
         print(f"✓ 已装上 {label}")
         return
     tmp = Path(os.environ.get("TMPDIR", "/tmp")) / f"{label}.plist"
