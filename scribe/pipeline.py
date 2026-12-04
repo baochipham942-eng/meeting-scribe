@@ -629,6 +629,9 @@ def compact(m: Meeting) -> int:
         src = m.dir / name
         if not name.endswith(".wav") or not src.exists():
             continue
+        with wave.open(str(src)) as w:
+            if not w.getnframes():  # 空轨（只有文件头）：压出来的 m4a 解不开，原样留着，本来也只有 44 字节
+                continue
         dst = src.with_suffix(".m4a")
         subprocess.run([config.ffmpeg(), "-loglevel", "error", "-y", "-i", str(src), "-ac", "1", "-ar", "16000",
                         "-c:a", "aac", "-b:a", "24k", str(dst)], check=True)

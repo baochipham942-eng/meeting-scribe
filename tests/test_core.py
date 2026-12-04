@@ -961,3 +961,17 @@ def test_asr_skips_empty_track(tmp_path, monkeypatch):
     monkeypatch.setattr(pipeline, "hotwords_vocab", lambda cfg: None)
     pipeline.asr({}, m)
     assert sent == ["app.wav"]
+
+
+def test_compact_keeps_empty_track_and_compresses_rest(tmp_path):
+    import json
+    import wave
+    from types import SimpleNamespace
+    for name, n in (("a_app.wav", 32000), ("a_mic.wav", 0)):
+        with wave.open(str(tmp_path / name), "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
+            w.writeframes((np.random.default_rng(0).integers(-8000, 8000, n)).astype("<i2").tobytes())
+    m = SimpleNamespace(dir=tmp_path, meta={"files": {"app": "a_app.wav", "mic": "a_mic.wav"}}, meta_path=tmp_path / "m.json")
+    pipeline.compact(m)
+    assert m.meta["files"] == {"app": "a_app.m4a", "mic": "a_mic.wav"}
+    assert json.loads(m.meta_path.read_text())["files"]["app"] == "a_app.m4a"
