@@ -181,7 +181,7 @@ def test_clean_title_strips_org_and_tab_names():
     t = "Phoenix SM&PO onboarding | Example Corp | zhang.san@example.com"
     assert pipeline.clean_title(t, "Microsoft Teams") == "Phoenix SM&PO onboarding"
     assert pipeline.clean_title("SharePoint", "Microsoft Teams") == "Microsoft Teams 会议"
-    assert pipeline.clean_title("NRC", "Microsoft Teams") == "NRC"
+    assert pipeline.clean_title("OKR", "Microsoft Teams") == "OKR"
 
 
 def test_silent_app_track(tmp_path):
@@ -896,7 +896,7 @@ def test_restore_from_md(tmp_path):
 
     from scribe import restore
     md = tmp_path / "2026-10-29 1700 卡券双周会.md"
-    md.write_text('---\ntitle: "Teams NRC"\ndate: 2026-10-29 17:00\napp: Microsoft Teams\nduration_min: 23\n'
+    md.write_text('---\ntitle: "Teams OKR"\ndate: 2026-10-29 17:00\napp: Microsoft Teams\nduration_min: 23\n'
                   'participants: ["Alice"]\ntags: ["会议逐字稿", "会议类型/进度同步"]\n---\n\n'
                   "# 卡券双周会 · 2026-10-29 17:00\n\n## 参会人（2）\n\n- Alice\n\n## 一句话结论\n\n- 11/9 切库\n\n"
                   "## 待办\n\n- [ ] 发切库通知 —— Alice [[#^t1818\\|18:29]]\n\n## 逐字稿\n\n[00:01] 我：嗯\n\n## 本场归一的词\n\n- VC\n")

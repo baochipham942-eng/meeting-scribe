@@ -93,3 +93,5 @@ uv run --group dev pytest -q
 ```
 
 代码在 `scribe/`：`pipeline.py`（处理流程）、`store.py`（名单/词表/声纹库）、`doctor.py`（自检）、`web.py` + `static/index.html`（管理页）、`cli.py`。
+
+想一起改进：见 [CONTRIBUTING.md](CONTRIBUTING.md)。

@@ -1791,7 +1791,7 @@ def _process(cfg: dict, m: Meeting, log, ai: bool, reuse: bool = False) -> Path:
     tile_names, on = tiles.timeline(m)
     if tile_names:  # 录音 App 自己读的名单不可靠（10-26 读成了侧边栏菜单），有磁贴就以磁贴为准
         m.meta["participants"] = tile_names
-    # 录音 App 的标题是开录那一刻的窗口名，常是入会预览或主窗口页签（10-27 抓成「Teams NRC」）；会议窗口名为准
+    # 录音 App 的标题是开录那一刻的窗口名，常是入会预览或主窗口页签（10-27 抓成「Teams OKR」）；会议窗口名为准
     if (tt := tiles.title(m)) and tt != m.meta.get("title"):
         m.meta.setdefault("raw_title", m.meta.get("title", ""))
         m.meta["title"] = tt
