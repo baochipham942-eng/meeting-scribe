@@ -2,10 +2,11 @@
 #   irm https://raw.githubusercontent.com/baochipham942-eng/meeting-scribe/main/install.ps1 | iex
 # 装好 uv（自带 Python，不用管理员权限）→ 装 scribe → 开机自启管理页 → 打开「开始使用」页。
 # 模型下载、填 AI 密钥、接入 WorkBuddy 都在网页里点。重复运行就是升级。
+# 拿到的是源码文件夹：在文件夹里执行 powershell -ExecutionPolicy Bypass -File install.ps1
 # 换来源：$env:SCRIBE_SRC = "<zip 地址或本地目录>"
 $ErrorActionPreference = "Stop"
 
-$src = if ($env:SCRIBE_SRC) { $env:SCRIBE_SRC } else { "https://github.com/baochipham942-eng/meeting-scribe/archive/refs/heads/main.zip" }
+$src = if ($env:SCRIBE_SRC) { $env:SCRIBE_SRC } elseif ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot "pyproject.toml"))) { $PSScriptRoot } else { "https://github.com/baochipham942-eng/meeting-scribe/archive/refs/heads/main.zip" }
 $port = 8767
 function Say($t) { Write-Host "`n$t" -ForegroundColor Cyan }
 

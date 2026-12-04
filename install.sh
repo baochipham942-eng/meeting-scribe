@@ -3,9 +3,12 @@
 #   curl -LsSf https://raw.githubusercontent.com/baochipham942-eng/meeting-scribe/main/install.sh | sh
 # 装好 uv（自带 Python，不用管理员权限）→ 装 scribe → 开机自启管理页和录完自动处理 → 打开「开始使用」页。
 # 模型下载、填 AI 密钥、接入 WorkBuddy 都在网页里点。重复运行就是升级。
-# 换来源：SCRIBE_SRC=<zip 地址或本地目录> sh install.sh
+# 拿到的是源码文件夹：在文件夹里执行 sh install.sh。换来源：SCRIBE_SRC=<zip 地址或本地目录> sh install.sh
 set -eu
 
+HERE=$(cd "$(dirname "$0")" 2>/dev/null && pwd || true)
+# 在源码文件夹里运行就装这份（拿到的是文件夹而不是链接时）；curl | sh 时从 GitHub 下
+if [ -z "${SCRIBE_SRC:-}" ] && [ -f "$HERE/pyproject.toml" ]; then SCRIBE_SRC="$HERE"; fi
 SRC="${SCRIBE_SRC:-https://github.com/baochipham942-eng/meeting-scribe/archive/refs/heads/main.zip}"
 PORT=8767
 

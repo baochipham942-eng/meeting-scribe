@@ -39,6 +39,8 @@ curl -LsSf https://raw.githubusercontent.com/baochipham942-eng/meeting-scribe/ma
 irm https://raw.githubusercontent.com/baochipham942-eng/meeting-scribe/main/install.ps1 | iex
 ```
 
+拿到的是源码文件夹：Mac 在文件夹里执行 `sh install.sh`，Windows 在文件夹里执行 `powershell -ExecutionPolicy Bypass -File install.ps1`。
+
 装完会自动打开管理页的「开始使用」：下载模型（约 870MB）→ 填 AI 密钥（公司 WorkBuddy，或任意兼容 OpenAI 的接口）→ 一键接入 WorkBuddy（MCP）。
 
 **声纹认人默认关闭**：声纹属于生物识别信息，要用的话在「设置」里打开，并先取得被收录人的同意。
