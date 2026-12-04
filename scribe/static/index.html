@@ -216,6 +216,8 @@ const VIEWS = {
       <div class="card"><div class="row" style="margin-bottom:12px"><h2 class="grow" style="margin:0">会议（${ms.length}）</h2>
       ${rec.recording ? `<span class="pill bad">● ${rec.win ? "" : "线下"}录音中 <span id="rec-t"></span></span><button class="btn primary" onclick="offline('stop')">■ 结束并转写</button>`
         : `<button class="btn" onclick="offline('start')" title="${rec.win ? "线上会同时录麦克风和电脑播放的声音；线下会也用它" : "会议室/面对面开会时用；也可以绑快捷键，见设置"}">● 开始${rec.win ? "" : "线下"}录音</button>`}</div>
+      ${(() => { const bad = ms.filter((m) => m.status === "失败");
+        return bad.length ? `<div class="banner" style="background:#fdecec;color:var(--bad);margin-bottom:12px">有 ${bad.length} 场会处理失败：${bad.map((m) => `<a href="#meeting/${m.base}" onclick="go('meeting','${m.base}');return false">${esc(m.title)}</a>`).join("、")}。点开看原因，修好后点「重新处理」；网络类错误会在下次有新录音时自动重试一次</div>` : ""; })()}
       ${ms.length ? `<table class="mlist">${ms.map((m, i) => {
         const day = m.start.slice(0, 10), prev = i ? ms[i - 1].start.slice(0, 10) : "";
         const who = [...new Set(m.tags.map((t) => m.names[t] || t))];

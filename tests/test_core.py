@@ -975,3 +975,17 @@ def test_compact_keeps_empty_track_and_compresses_rest(tmp_path):
     pipeline.compact(m)
     assert m.meta["files"] == {"app": "a_app.m4a", "mic": "a_mic.wav"}
     assert json.loads(m.meta_path.read_text())["files"]["app"] == "a_app.m4a"
+
+
+def test_retry_network_failure_once(tmp_path):
+    from types import SimpleNamespace
+    files = {}
+    m = SimpleNamespace(f=lambda suf: files.setdefault(suf, tmp_path / suf))
+    retryable = lambda: pipeline.Meeting.retryable(m)  # noqa: E731
+    m.f("error.txt").write_text("('Connection aborted.', BrokenPipeError(32, 'Broken pipe'))")
+    assert retryable()
+    m.f("retried").write_text("x")
+    assert not retryable()  # 只试一次
+    m.f("retried").unlink()
+    m.f("error.txt").write_text('转写失败: {"code": "DECODE_ERROR"}')
+    assert not retryable()  # 不是网络问题，重跑也一样

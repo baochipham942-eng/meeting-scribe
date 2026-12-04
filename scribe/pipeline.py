@@ -86,6 +86,13 @@ class Meeting:
             return "失败"
         return "待处理"
 
+    def retryable(self) -> bool:
+        """失败原因是网络抖动（断线、超时、网关错误）且没自动重试过：值得再跑一次。只试一次，别反复烧钱。"""
+        err = self.f("error.txt")
+        return (err.exists() and not self.f("retried").exists()
+                and bool(re.search(r"connection|broken pipe|timed? ?out|remote ?disconnected|max retries|"
+                                   r"temporar|\b50[234]\b|network|ssl", err.read_text(errors="ignore"), re.I)))
+
     def transcript_path(self) -> Path | None:
         d = self.f("meta.done")
         return Path(d.read_text().strip()) if d.exists() else None

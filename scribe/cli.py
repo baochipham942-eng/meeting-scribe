@@ -12,7 +12,11 @@ from . import config, doctor, pipeline
 def _pending(cfg: dict) -> None:
     todo: dict[str, pipeline.Meeting] = {}
     for m in reversed(pipeline.meetings(cfg)):  # 从早到晚：断线续录的几段依次拼到第一段上，最后整场只转写一次
-        if m.status() != "待处理":  # 失败的不自动重试，免得每次文件夹变动都重烧钱；网页里手动重跑
+        if m.status() == "失败" and m.retryable():  # 网络抖动挂的自动重试一次（11-23 上传断线挂了 11 天没人发现）
+            m.f("retried").write_text(m.f("error.txt").read_text(errors="ignore"))
+            todo[m.base] = m
+            continue
+        if m.status() != "待处理":  # 其他失败不自动重试，免得每次文件夹变动都重烧钱；网页里手动重跑
             continue
         try:
             parts = pipeline.split(cfg, m)
