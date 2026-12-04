@@ -1,0 +1,30 @@
+[project]
+name = "meeting-scribe"
+version = "0.1.0"
+description = "会议录音 → 逐字稿：说话人按声纹 + 参会名单 + 语义认人，同词异写自动归一"
+requires-python = ">=3.11"
+dependencies = [
+    "requests",
+    "numpy",
+    "sherpa-onnx",
+    "sherpa-onnx-core",  # 带 libonnxruntime；uv sync 不会自动装，缺了 dlopen 失败
+    "fastapi",
+    "uvicorn",
+    "soundcard; sys_platform == 'win32'",  # Windows 录麦克风 + 系统声音回环
+    "keyring; sys_platform != 'darwin'",  # key 存 Windows 凭据管理器；macOS 直接用 security 命令
+    "mcp>=2.3.0",
+    "imageio-ffmpeg>=0.8.2",
+]
+
+[project.scripts]
+scribe = "scribe.cli:main"
+
+[dependency-groups]
+dev = ["pytest"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["scribe"]

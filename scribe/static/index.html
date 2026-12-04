@@ -1,0 +1,874 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meeting Scribe</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙️</text></svg>">
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --ink: #1d2330; --muted: #6b7385; --line: #e4e7ec; --soft: #f9fafb;
+    --accent: #2f6fed; --ok: #1f9d55; --bad: #d64545; --warn: #c27c0e; --chip: #eef2fb; --hit: #fff6d6; --now: #eaf1ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.6 -apple-system, "PingFang SC", system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+  header.top { display: flex; align-items: center; gap: 24px; padding: 0 28px; height: 56px; background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  header.top h1 { font-size: 17px; margin: 0; }
+  nav button { border: 0; background: none; padding: 6px 12px; border-radius: 8px; font: inherit; color: var(--muted); cursor: pointer; }
+  nav button.on { background: var(--chip); color: var(--accent); font-weight: 600; }
+  main { max-width: 1080px; margin: 24px auto; padding: 0 20px 120px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  h3 { font-size: 14px; margin: 18px 0 6px; }
+  .muted { color: var(--muted); } .small { font-size: 12px; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: 13px; }
+  tr.click { cursor: pointer; } tr.click:hover { background: #fafbfd; }
+  .mlist tr.day td { padding: 14px 10px 6px; font-weight: 600; color: var(--muted); font-size: 13px; border-bottom: none; }
+  .mlist td.t { width: 70px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .mlist td.s { width: 70px; white-space: nowrap; text-align: right; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; background: var(--chip); color: var(--accent); white-space: nowrap; }
+  .pill.ok { background: #e7f6ee; color: var(--ok); } .pill.bad { background: #fdecec; color: var(--bad); } .pill.warn { background: #fdf4e3; color: var(--warn); }
+  button.btn, a.btn { border: 1px solid var(--line); background: var(--card); padding: 5px 12px; border-radius: 8px; font: inherit; cursor: pointer; color: var(--ink); text-decoration: none; white-space: nowrap; }
+  button.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.btn:disabled { opacity: .5; cursor: default; }
+  input, select, textarea { font: inherit; padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); }
+  input:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px #2f6fed1f; }
+
+  /* 状态页 */
+  .check { display: grid; grid-template-columns: 26px 220px 1fr; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .check:last-child { border: 0; }
+  .fix { grid-column: 3; color: var(--warn); font-size: 13px; }
+
+  /* 会议详情：顶部信息栏 + 播放器固定，下面标签页 */
+  .mhead { position: sticky; top: 56px; z-index: 4; background: var(--bg); padding-top: 4px; margin-top: -4px; }
+  .mhead .card { margin-bottom: 0; border-radius: 12px 12px 0 0; }
+  .mhead audio { width: 100%; height: 36px; margin-top: 10px; }
+  .tabs { display: flex; gap: 4px; background: var(--card); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 12px 12px; padding: 0 12px; margin-bottom: 16px; }
+  .tabs button { border: 0; background: none; padding: 10px 14px; font: inherit; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; }
+  .tabs button.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  .pane { display: none; } .pane.on { display: block; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
+  .spk { display: inline-flex; align-items: center; padding: 1px 10px 1px 8px; border-radius: 99px; background: var(--soft); border: 1px solid var(--line); font-size: 12px; cursor: pointer; }
+  .spk.off { opacity: .35; }
+  .banner { background: #fdf4e3; color: #7a4f06; border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; cursor: pointer; }
+
+  /* 纪要 */
+  .tldr { background: var(--chip); border-radius: 10px; padding: 12px 16px; font-weight: 500; }
+  .tldr div + div { margin-top: 4px; }
+  .notes ul { margin: 0; padding-left: 20px; } .notes li { margin: 5px 0; }
+  .notes .mine { background: #fffaf0; border: 1px solid #f3e2bf; border-radius: 10px; padding: 4px 14px 10px; }
+  a.ts { font-size: 12px; color: var(--accent); text-decoration: none; background: var(--chip); padding: 0 6px; border-radius: 4px; margin-left: 4px; white-space: nowrap; }
+
+  /* 逐字稿 */
+  .tbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .para { display: grid; grid-template-columns: 52px 1fr; gap: 10px; padding: 8px 10px; border-radius: 8px; cursor: pointer; scroll-margin-top: 260px; transition: background .3s; }
+  .para:hover { background: var(--soft); }
+  .para.now { background: var(--now); } .para.hit { background: var(--hit); }
+  .para.sus { box-shadow: inset 3px 0 0 var(--warn); }
+  .para .t { color: var(--muted); font-size: 12px; padding-top: 2px; font-variant-numeric: tabular-nums; }
+  .para .who { font-weight: 600; font-size: 13px; }
+  mark { background: #ffe58a; border-radius: 2px; }
+
+  /* 说话人 */
+  .label-card { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+  .label-row { border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; margin-bottom: 8px; }
+  .label-row summary { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; cursor: pointer; list-style: none; }
+  .label-row summary::-webkit-details-marker { display: none; }
+  .label-row[open] { padding-bottom: 12px; }
+
+  /* 人员名单：格子看得出能改 */
+  .ptable td { padding: 6px 6px; }
+  .ptable textarea { width: 100%; min-width: 80px; border: 1px solid transparent; background: var(--soft); border-radius: 6px; padding: 5px 7px; resize: none; overflow: hidden; line-height: 1.5; }
+  .ptable textarea:hover { border-color: var(--line); background: var(--card); cursor: text; }
+  .ptable tr.hide { display: none; }
+  .ptable tr.changed td:first-child textarea { box-shadow: inset 3px 0 0 var(--warn); }
+
+  /* 设置 */
+  .form { display: grid; grid-template-columns: 170px 1fr; gap: 14px 16px; align-items: start; }
+  .form > label { color: var(--muted); padding-top: 7px; }
+  .form input[type=text], .form input[type=password], .form input[type=number], .form textarea { width: 100%; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 3px; }
+  .switch { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .switch:last-child { border: 0; }
+  .switch input { appearance: none; width: 38px; height: 22px; border-radius: 99px; background: #cfd5df; position: relative; cursor: pointer; flex: none; margin-top: 2px; padding: 0; border: 0; transition: .2s; }
+  .switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: .2s; }
+  .switch input:checked { background: var(--accent); } .switch input:checked::after { left: 19px; }
+  .switch input:disabled { opacity: .45; cursor: default; }
+  details.adv > summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+  .savebar { position: sticky; bottom: 0; background: var(--bg); padding: 12px 0; display: flex; gap: 12px; align-items: center; justify-content: flex-end; border-top: 1px solid var(--line); }
+
+  .toast { position: fixed; bottom: 20px; right: 20px; background: var(--ink); color: #fff; padding: 8px 14px; border-radius: 8px; opacity: 0; transition: .2s; z-index: 9; }
+  .toast.on { opacity: .92; }
+  @media (max-width: 720px) {
+    header.top { padding: 0 16px; gap: 12px; overflow-x: auto; } main { padding: 0 16px 120px; }
+    .form, .check { grid-template-columns: 1fr; } .fix { grid-column: 1; } .form > label { padding-top: 0; }
+    .mhead { position: static; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>🎙️ Meeting Scribe</h1>
+  <nav id="nav"></nav>
+</header>
+<main id="main"></main>
+<datalist id="names"></datalist>
+<div class="toast" id="toast"></div>
+<script>
+const TABS = {meetings: "会议", people: "人员名单", voice: "声纹库", setup: "开始使用", doctor: "状态", settings: "设置"};
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const api = async (path, opt = {}) => {
+  const r = await fetch("/api" + path, {headers: {"Content-Type": "application/json"}, ...opt,
+    body: opt.body ? JSON.stringify(opt.body) : undefined});
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+  return r.json();
+};
+const toast = (msg) => { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); setTimeout(() => t.classList.remove("on"), 2200); };
+let tab = "meetings", timer, viewKey = "", dirty = false;
+const scrollMem = {};  // 离开页面时记住位置：从会议详情回列表回到原处
+
+// 重绘 #main：同一个页面（轮询、保存后刷新）保持滚动位置，换页回到上次离开的位置（没来过就顶部）
+function paint(html) {
+  const h = location.hash || "#meetings", key = h.split("/")[0] + h.split("/")[1], y = window.scrollY;
+  if (key !== viewKey) scrollMem[viewKey] = y;
+  $("#main").innerHTML = html;
+  window.scrollTo(0, key === viewKey ? y : scrollMem[key] || 0);
+  viewKey = key;
+}
+function nav() {
+  const cur = tab === "meeting" ? "meetings" : tab;
+  $("#nav").innerHTML = Object.entries(TABS).map(([k, v]) => `<button class="${k === cur ? "on" : ""}" onclick="go('${k}')">${v}</button>`).join("");
+}
+// 单页应用不会整页刷新：服务端代码更新了就自动刷新，免得一直跑旧版
+let loadedVersion;
+async function staleCheck() {
+  const {v} = await api("/version").catch(() => ({}));
+  if (loadedVersion && v && v !== loadedVersion && !dirty) location.reload();
+  loadedVersion ??= v;
+}
+// 路由走 #页面/参数：刷新、前进后退、直接改网址都对得上
+function route() {
+  staleCheck();
+  const [t, arg] = location.hash.slice(1).split("/");
+  tab = t in VIEWS && t !== "live" ? t : "meetings";  // 会中挂在会议详情下，不单独成页
+  nav(); clearInterval(timer); VIEWS[tab](arg && decodeURIComponent(arg));
+}
+function go(t, arg) {
+  if (dirty && !confirm("有改动还没保存，确定离开？")) return;
+  dirty = false;
+  const h = "#" + t + (arg ? "/" + encodeURIComponent(arg) : "");
+  if (location.hash === h) route(); else location.hash = h;  // 同一页（如重新检查）hashchange 不触发，手动刷
+}
+window.addEventListener("hashchange", route);
+window.addEventListener("beforeunload", (e) => { if (dirty) e.preventDefault(); });
+
+const statusPill = (s) => `<span class="pill ${{"已完成": "ok", "失败": "bad", "处理中": "warn", "录音中": "bad"}[s] || ""}">${s === "录音中" ? "● " : ""}${s}</span>`;
+const PALETTE = ["#2f6fed", "#d9480f", "#2b8a3e", "#ae3ec9", "#0c8599", "#e67700", "#c2255c", "#5c7cfa"];
+const colorOf = (() => { const m = {}; return (who) => m[who] ??= PALETTE[Object.keys(m).length % PALETTE.length]; })();
+const sec2ts = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+const VIEWS = {
+  // 会议详情（录音中）：提问框不重绘（打字不被打断），下面的问题卡片和逐字稿每 15 秒刷新
+  async live(base) {
+    clearInterval(timer);
+    paint(`<div class="card"><div class="row"><button class="btn" onclick="go('meetings')">←</button><h2 class="grow" style="margin:0" id="lv-title">会中</h2><span class="muted small" id="lv-meta"></span></div>
+      <div class="row" style="margin-top:12px"><input id="lv-q" class="grow" placeholder="会上没听懂、想核对的，直接问（AI 按截至目前的逐字稿答）" onkeydown="event.key === 'Enter' && !event.isComposing && event.keyCode !== 229 && liveAsk()">
+        <button class="btn primary" id="lv-btn" onclick="liveAsk()">问</button></div>
+      <div class="row" style="margin-top:8px"><input id="lv-n" class="grow" placeholder="记一笔" onkeydown="event.key === 'Enter' && !event.isComposing && event.keyCode !== 229 && liveNote()">
+        <button class="btn" id="lv-nbtn" onclick="liveNote()">记</button></div>
+      <div class="muted small" style="margin-top:6px">深度问题在 WorkBuddy 里问（接入见「开始使用」）；当前会议的逐字稿在 <span id="lv-md"></span></div></div>
+      <div id="lv-body"></div>`);
+    const draw = async () => {
+      if (window._base !== base) return clearInterval(timer);
+      const d = await api("/live");
+      if (!d.active || d.base !== base) {  // 散会了：录音文件搬进录音目录、开始整场转写后切成正式详情
+        const ok = await api("/meetings/" + base).then(() => true, () => false);
+        if (ok) { clearInterval(timer); return VIEWS.meeting(base); }
+        $("#lv-meta").textContent = "已散会，正在整理录音…"; return;
+      }
+      $("#lv-title").textContent = d.title || "录音中的会议";
+      $("#lv-meta").textContent = `● 录音中 ${d.minutes} 分钟 · 已转写到 ${d.upto} · DeepSeek ${((d.usage.in + d.usage.out) / 1000).toFixed(1)}k tokens`;
+      $("#lv-md").textContent = d.md;
+      $("#lv-body").innerHTML = `
+        ${d.skipped ? `<div class="banner">这场是例会（${esc(d.skipped)}），省额度没做会中转写；会后照常整场转写。<button class="btn primary" style="margin-left:8px" onclick="liveForce()">这场也要会中</button></div>` : ""}
+        ${liveRecordHtml(d.asks, d.qa, d.notes)}
+        <div class="card"><h3 style="margin-top:0">最近说的 <span class="muted small">每 2 分钟一段，说话人粗认</span></h3>
+          ${d.lines.length ? d.lines.slice().reverse().map((x) => `<div class="small" style="margin:4px 0"><span class="muted">${sec2ts(x.t)}</span> <b style="color:${colorOf(x.who)}">${esc(x.who)}</b>：${esc(x.text)}</div>`).join("")
+            : `<p class="muted">开录满 2 分钟后出第一段。</p>`}
+          ${d.status.error ? `<div class="muted small" style="color:var(--bad)">${esc(d.status.error)}</div>` : ""}</div>`;
+    };
+    window._liveDraw = draw;
+    await draw();
+    timer = setInterval(draw, 15000);
+  },
+
+  async meetings() {
+    const ms = await api("/meetings");
+    const [rec, asked] = await Promise.all([api("/record"), api("/ask")]);
+    paint(`<div class="card"><div class="row"><input id="aq" class="grow" placeholder="问所有会议" onkeydown="event.key === 'Enter' && !event.isComposing && event.keyCode !== 229 && askAll()">
+        <button class="btn primary" id="aq-btn" onclick="askAll()">问</button></div>
+      <div id="ask-all">${askAllHtml(asked)}</div></div>
+      <div class="card"><div class="row" style="margin-bottom:12px"><h2 class="grow" style="margin:0">会议（${ms.length}）</h2>
+      ${rec.recording ? `<span class="pill bad">● ${rec.win ? "" : "线下"}录音中 <span id="rec-t"></span></span><button class="btn primary" onclick="offline('stop')">■ 结束并转写</button>`
+        : `<button class="btn" onclick="offline('start')" title="${rec.win ? "线上会同时录麦克风和电脑播放的声音；线下会也用它" : "会议室/面对面开会时用；也可以绑快捷键，见设置"}">● 开始${rec.win ? "" : "线下"}录音</button>`}</div>
+      ${ms.length ? `<table class="mlist">${ms.map((m, i) => {
+        const day = m.start.slice(0, 10), prev = i ? ms[i - 1].start.slice(0, 10) : "";
+        const who = [...new Set(m.tags.map((t) => m.names[t] || t))];
+        const wk = "日一二三四五六"[new Date(day).getDay()];
+        return `${day !== prev ? `<tr class="day"><td colspan="4">${day.slice(5).replace("-", " 月 ")} 日 · 周${wk}</td></tr>` : ""}
+        <tr class="click" onclick="go('meeting','${m.base}')" ${m.live ? `title="会中：提问、@我的问题"` : ""}>
+          <td class="t">${m.start.slice(11)}<div class="muted small">${m.minutes} 分钟</div></td>
+          <td><b>${esc(m.title)}</b>${m.ai ? ` <span class="pill">AI</span>` : ""}${(m.types || []).map((x) => ` <span class="pill">${esc(x)}</span>`).join("")}
+            <div class="muted small">${m.orig_title !== m.title ? esc(m.orig_title) + " · " : ""}${esc(m.app)}${m.participants.length ? ` · 参会 ${m.participants.length} 人` : ""}</div>
+            ${who.length ? `<div class="small" style="margin-top:4px">${who.slice(0, 6).map((n) => `<span class="pill">${esc(n)}</span>`).join(" ")}${who.length > 6 ? ` <span class="muted">+${who.length - 6}</span>` : ""}</div>` : ""}</td>
+          <td class="s">${statusPill(m.status)}${m.error ? `<div class="muted small" title="${esc(m.error)}">${esc(m.error.slice(0, 30))}…</div>` : ""}
+            ${m.live || m.status === "处理中" ? "" : `<div><button class="btn small" title="删掉录音、转写、Obsidian 逐字稿、截图附件和这场收录的声纹" onclick="event.stopPropagation(); delMeeting('${m.base}', ${esc(JSON.stringify(m.title))})">删除</button></div>`}</td></tr>`;
+      }).join("")}</table>`
+      : `<p class="muted">还没有录音。打开 MeetingTranscriber 录一场会，结束后会出现在这里。</p>`}</div>`);
+    const typing = () => document.activeElement?.id === "aq" || $("#aq")?.value || $("#aq-btn")?.disabled;  // 正在问就别重绘冲掉输入
+    if (ms.some((m) => m.live)) setTimeout(() => (location.hash === "#meetings" || location.hash === "") && !typing() ? VIEWS.meetings() : 0, 20000);  // 录音中的会：参会人数每 20 秒刷新
+    if (rec.recording) {  // 只走表，不重绘
+      const t0 = new Date(rec.started).getTime(), tick = () => { const e = $("#rec-t"); if (e) e.textContent = sec2ts((Date.now() - t0) / 1000); };
+      tick(); timer = setInterval(tick, 1000);
+    } else if (ms.some((m) => m.status === "处理中")) timer = setInterval(() => tab === "meetings" && !typing() && VIEWS.meetings(), 4000);
+  },
+
+  // 会议详情：顶部信息栏 + 整场录音固定；纪要 / 逐字稿 / 说话人 三个标签页（切换不重绘，播放不断）
+  async meeting(base) {
+    window._base = base;
+    const lv = await api("/live");
+    if (lv.active && lv.base === base) return VIEWS.live(base);
+    const [d, people] = await Promise.all([api("/meetings/" + base), api("/people")]);
+    $("#names").innerHTML = people.rows.map((r) => `<option value="${esc(r[0])}">`).join("");
+    window._d = d; window._base = base;
+    const busy = d.status === "处理中";
+    const whos = [...new Set(d.paras.map((p) => p.who))];
+    const unresolved = d.labels.filter((l) => !(l.name && l.speaker.confidence === "high") && !l.tag.startsWith("听不清")).length;
+    const sub = window._mtab || (d.restored ? "notes" : "transcript");
+    paint(`
+      <div class="mhead"><div class="card">
+        <div class="row"><button class="btn" onclick="go('meetings')">←</button>
+          <h2 class="grow" style="margin:0">${esc(d.title)}${d.orig_title !== d.title ? ` <span class="muted small" style="font-weight:400">原标题：${esc(d.orig_title)}</span>` : ""}</h2>${statusPill(d.status)}
+          ${d.transcript_path ? `<a class="btn" href="obsidian://open?path=${encodeURIComponent(d.transcript_path)}">在 Obsidian 打开</a>` : ""}
+          ${d.restored ? `<span class="pill" title="录音和转写已经没了，从 Obsidian 纪要补回，不能重新处理或分析">只留了纪要</span>` : `<button class="btn ${d.ai ? "" : "primary"}" ${busy ? "disabled" : ""} onclick="analyze('${base}', ${d.ai})">${d.ai ? "重新 AI 分析" : "✨ AI 分析"}</button>
+          <button class="btn" ${busy ? "disabled" : ""} onclick="reprocess('${base}')" title="不调 AI，只重跑转写后的声纹认人">重新处理</button>`}
+          <button class="btn" ${busy ? "disabled" : ""} onclick="delMeeting('${base}')" title="删掉录音、转写、Obsidian 逐字稿、截图附件和这场收录的声纹">删除</button></div>
+        <div class="row muted small" style="margin-top:6px; gap:8px">
+          <span>${esc(d.start)} · ${d.minutes} 分钟 · ${esc(d.app)}</span>${(d.summary?.types || []).map((t) => `<span class="pill">${esc(t)}</span>`).join("")}
+        </div>
+        ${attendeesHtml(d.attendees)}
+        <div class="row muted small" style="margin-top:4px; gap:8px; flex-wrap:wrap"><span>发言：</span>${whos.map((w) => `<span style="white-space:nowrap"><span class="dot" style="background:${colorOf(w)}"></span>${esc(w)}</span>`).join("")}</div>
+        ${d.has_audio ? `<audio id="player" controls preload="metadata" src="/api/meetings/${base}/audio"></audio>` : ""}
+      </div>
+      <div class="tabs">
+        <button data-p="transcript" onclick="showPane('transcript')">逐字稿 <span class="muted small">${d.paras.length}</span></button>
+        <button data-p="speakers" onclick="showPane('speakers')">说话人 ${unresolved ? `<span class="pill warn">${unresolved} 待确认</span>` : ""}</button>
+        <button data-p="live" onclick="showPane('live')">问答 / @我 ${d.live.asks.filter((a) => !a.closed).length ? `<span class="muted small">${d.live.asks.filter((a) => !a.closed).length}</span>` : ""}</button>
+        <button data-p="notes" onclick="showPane('notes')">AI 分析</button>
+        ${hasBiz(d.summary) ? `<button data-p="biz" onclick="showPane('biz')">业务口径</button>` : ""}
+        ${d.ai ? `<button data-p="detail" onclick="showPane('detail')">纪要明细</button>` : ""}
+        ${hasStakes(d.summary) ? `<button data-p="people" onclick="showPane('people')">博弈</button>` : ""}
+      </div></div>
+
+      <div class="pane notes" id="p-notes">
+        ${busy ? `<div class="banner">正在处理，完成后自动刷新…</div>` : ""}
+        ${d.error ? `<div class="banner" style="background:#fdecec;color:var(--bad)">AI 校对失败：${esc(d.error)}</div>` : ""}
+        ${d.summary_error ? `<div class="banner" style="background:#fdecec;color:var(--bad)">会议提炼失败：${esc(d.summary_error)}</div>` : ""}
+        ${unresolved ? `<div class="banner" onclick="showPane('speakers')">有 ${unresolved} 位说话人还没认出，纪要里显示为「对方X」。去确认 →</div>` : ""}
+        ${d.ai ? overviewHtml(d.summary) : `<div class="card" style="text-align:center;padding:36px 20px">
+          <h3 style="margin-top:0">这场只做了语音转文字</h3>
+          <p class="muted">逐字稿和声纹认人已经好了，在「逐字稿」里看。重要会议点下面按钮做 AI 分析：<br>
+            按人名和语义校对说话人、统一同词异写、出纪要（结论/我的待办/已定/待确认/需求点）、校验可能听错和前后矛盾。</p>
+          <button class="btn primary" ${busy ? "disabled" : ""} onclick="analyze('${base}', false)">✨ AI 分析</button>
+          <div class="muted small" style="margin-top:8px">${d.minutes} 分钟的会，预计约 ${(d.est_tokens / 10000).toFixed(1)} 万 tokens，约 2~4 分钟</div></div>`}
+        ${termsHtml(d)}
+      </div>
+      ${hasStakes(d.summary) ? `<div class="pane notes" id="p-people">${peopleHtml(d)}</div>` : ""}
+      ${hasBiz(d.summary) ? `<div class="pane notes" id="p-biz">${bizHtml(d.summary)}</div>` : ""}
+      ${d.ai ? `<div class="pane notes" id="p-detail">${detailHtml(d)}</div>` : ""}
+
+      <div class="pane" id="p-transcript"><div class="card">
+        <div class="tbar">
+          <input id="q" placeholder="搜索逐字稿" oninput="filterParas()" style="width:220px">
+          ${whos.map((w) => `<span class="spk" data-who="${esc(w)}" onclick="toggleWho(this)"><span class="dot" style="background:${colorOf(w)}"></span>${esc(w)}</span>`).join("")}
+          <span class="grow"></span>
+          ${d.has_audio ? `<label class="muted small"><input type="checkbox" id="follow" checked> 播放时跟随</label>` : ""}
+        </div>
+        <div id="paras">${d.paras.map((p) => { const sus = susOf(d, p); return `<div class="para${sus ? " sus" : ""}" id="${p.id}" data-t="${p.t}" data-who="${esc(p.who)}" onclick="seek(${p.t})" ${sus ? `title="可能听错：${esc(sus.reason)}"` : ""}>
+          <span class="t">${p.ts}</span><div><span class="who" style="color:${colorOf(p.who)}">${esc(p.who)}</span>${sus ? ` <span class="pill warn">🎧 可能听错：${esc(sus.reason)}</span>` : ""}<div class="txt">${esc(p.text)}</div></div></div>`; }).join("")}</div>
+      </div></div>
+
+      <div class="pane" id="p-speakers">${speakersHtml(d, base, busy)}${talkHtml(d.talk)}</div>
+      <div class="pane notes" id="p-live"><div class="card">
+        <div class="row"><input id="dq" class="grow" placeholder="对这场会有什么想问的，直接问（DeepSeek flash 按整场逐字稿答）" onkeydown="event.key === 'Enter' && !event.isComposing && event.keyCode !== 229 && meetingAsk('${base}')">
+          <button class="btn primary" id="dq-btn" onclick="meetingAsk('${base}')">问</button>
+          <button class="btn" id="dscan-btn" ${busy ? "disabled" : ""} onclick="meetingScan('${base}')" title="整场按 10 分钟一段，找点了你名、等你回答、给你派活的问题">${d.live.asks.some((a) => a.after) ? "重新找 @我的问题" : "找 @我的问题"}</button></div>
+        <div class="muted small" style="margin-top:6px">深度问题去 Claude Code 会话问。${d.live.usage?.in ? `本场 DeepSeek 已用 ${((d.live.usage.in + d.live.usage.out) / 1000).toFixed(1)}k tokens` : ""}</div></div>
+        ${liveRecordHtml(d.live.asks.slice().reverse(), d.live.qa.slice().reverse(), d.live.notes)}</div>`);
+    showPane(sub, true);
+    const a = $("#player");
+    if (a) a.ontimeupdate = () => followPlayback(a.currentTime);
+    if (busy) timer = setInterval(async () => {  // 处理中只查状态，不重绘（重绘会打断播放）
+      const m = (await api("/meetings")).find((x) => x.base === base);
+      if (m?.status !== "处理中") { clearInterval(timer); VIEWS.meeting(base); }
+    }, 4000);
+  },
+
+  async people() {
+    const p = await api("/people");
+    const cell = (v) => `<td><textarea rows="1">${esc(v)}</textarea></td>`;
+    paint(`<div class="card">
+      <div class="row"><h2 class="grow" style="margin:0">人员名单 <span class="muted small">${p.rows.length} 人</span></h2>
+        <input id="pq" placeholder="搜索名字、团队、话题" oninput="filterPeople()" style="width:220px">
+        <button class="btn" onclick="addRow()">+ 新增</button>
+        <button class="btn primary" id="psave" onclick="savePeople()">保存</button></div>
+      <p class="muted small">点表格里任意格子直接修改，改完点「保存」。AI 认人时参考这张表；重名写成「Kevin（产品）」「Kevin（售后）」两行。
+        和 Obsidian 里的 <code>_人名.md</code> 是同一个文件，两边改都行。</p>
+      <table class="ptable" id="pt"><colgroup><col style="width:15%"><col style="width:20%"><col style="width:22%"><col style="width:25%"><col style="width:13%"><col style="width:5%"></colgroup>
+        <tr>${p.header.map((h) => `<th>${esc(h)}</th>`).join("")}<th></th></tr>
+        ${p.rows.map((r) => `<tr>${p.header.map((_, i) => cell(r[i] || "")).join("")}<td><button class="btn" title="删除这一行" onclick="delRow(this)">✕</button></td></tr>`).join("")}</table></div>`);
+    window._ph = p.header;
+    document.querySelectorAll("#pt textarea").forEach(grow);
+  },
+
+  async voice() {
+    const v = await api("/voiceprints");
+    paint(`<div class="card"><h2>声纹库</h2>
+      ${v.enabled ? "" : `<p style="color:var(--warn)">声纹识别已关闭，可在「设置」开启。</p>`}
+      <p class="muted small">声纹属于敏感个人信息，只存在本机。收录前请确认已获本人同意；删除后立即生效。</p>
+      ${v.people.length ? v.people.map((p) => `<div class="label-card">
+        <div class="row"><b class="grow">${esc(p.name)}</b><span class="muted">${p.samples.length} 段</span>
+          <button class="btn" onclick="forget('${esc(p.name)}')">删除此人全部声纹</button></div>
+        ${p.samples.map((x) => `<div class="row" style="margin-top:8px">
+          ${x.audio ? `<audio controls preload="none" src="/api/voiceprints/sample/${x.id}"></audio>`
+                    : `<span class="muted" style="width:300px">早期样本，没存原声，建议删掉后重新「记住」</span>`}
+          <span class="muted grow">${esc(x.src || "来源未记录")} · ${esc(x.at)}</span>
+          <button class="btn" onclick="forget('${esc(p.name)}','${x.id}')">删这段</button></div>`).join("")}
+        </div>`).join("")
+      : `<p class="muted">还没有声纹。在会议详情的「说话人」里点「记住」就会加进来。</p>`}</div>`);
+  },
+
+  async doctor() {
+    paint(`<div class="card"><h2>状态自检</h2><div class="muted">检查中…</div></div>`);
+    const cs = await api("/doctor");
+    const bad = cs.filter((c) => c.level === "bad").length, warn = cs.filter((c) => c.level === "warn").length;
+    const icon = {ok: "✅", warn: "⚠️", bad: "❌"};
+    paint(`<div class="card"><div class="row"><h2 class="grow" style="margin:0">状态自检</h2>
+      ${bad ? `<span class="pill bad">${bad} 项要处理</span>` : ""}${warn ? `<span class="pill warn">${warn} 项待验证</span>` : ""}
+      ${!bad && !warn ? `<span class="pill ok">全部正常</span>` : ""}
+      <button class="btn" onclick="go('doctor')">重新检查</button></div>
+      ${cs.map((c) => `<div class="check"><span>${icon[c.level]}</span><b>${esc(c.name)}</b><span>${esc(c.detail)}</span>
+        ${c.fix ? `<div class="fix">${c.level === "warn" ? "说明" : "修法"}：${esc(c.fix)}</div>` : ""}</div>`).join("")}</div>`);
+  },
+
+  // 开始使用：① 模型 ② 公司 WorkBuddy 密钥 ③ 接入 WorkBuddy（MCP）④ 自检。第一次打开、模型没下全时自动来这页
+  async setup() {
+    const [md, wb, mc, {keys}] = await Promise.all([api("/models"), api("/wb"), api("/mcp"), api("/config")]);
+    const kept = {wbkey: $("#wbkey")?.value, mirror: $("#mirror")?.value};  // 下载中每 1.5 秒重绘，别把正在填的内容冲掉
+    const miss = md.items.filter((x) => !x.ok), mb = miss.reduce((a, x) => a + x.mb, 0), pr = md.progress;
+    const step = (n, done, title, body) => `<div class="card"><div class="row"><h2 class="grow" style="margin:0">${n}. ${title}</h2>
+      ${done === null ? "" : `<span class="pill ${done ? "ok" : "warn"}">${done ? "已完成" : "待处理"}</span>`}</div><div style="margin-top:10px">${body}</div></div>`;
+    const bar = pr.running ? `<div style="margin:10px 0"><div class="muted small">正在下载 ${esc(pr.item)}：${(pr.done / 2 ** 20).toFixed(0)} / ${(pr.total / 2 ** 20).toFixed(0)} MB</div>
+      <div style="height:8px;background:var(--chip);border-radius:4px;overflow:hidden"><div style="height:100%;width:${pr.total ? Math.min(100, pr.done / pr.total * 100) : 0}%;background:var(--accent)"></div></div></div>` : "";
+    const snippet = JSON.stringify(mc.snippet, null, 2);
+    paint(`<div class="muted" style="margin-bottom:12px">录音、转写、认人都在这台电脑上完成，录音不上传；会后问问题、跨会分析交给公司 WorkBuddy。按顺序做完下面几步就能用。</div>
+      ${step(1, !miss.length, "下载模型", `
+        ${md.items.map((x) => `<div class="check"><span>${x.ok ? "✅" : "⬜"}</span><b>${esc(x.name)}</b><span class="muted">约 ${x.mb} MB${x.ok ? "，已就绪" : ""}</span></div>`).join("")}
+        ${bar}${pr.error ? `<div style="color:var(--bad);margin:8px 0">下载失败：${esc(pr.error)}。网络慢可以换下面的下载地址再试</div>` : ""}
+        ${miss.length ? `<button class="btn primary" ${pr.running ? "disabled" : ""} onclick="dlModels()">${pr.running ? "下载中…" : `下载缺的模型（约 ${mb} MB）`}</button>` : ""}
+        <details style="margin-top:10px"><summary class="muted small">下载慢？换下载地址</summary>
+          <div class="row" style="margin-top:6px"><input id="mirror" class="grow" value="${esc(md.mirror)}"><button class="btn" onclick="saveMirror()">保存</button></div>
+          <div class="hint">默认从 GitHub 下（${esc(md.default_mirror)}）。公司有内网镜像就填镜像地址，目录结构和 GitHub releases 一样</div></details>`)}
+      ${step(2, wb.key && wb.cli, "填公司 WorkBuddy 密钥", `
+        <div class="check"><span>${wb.cli ? "✅" : "❌"}</span><b>CodeBuddy 命令行</b><span class="muted">${wb.cli ? esc(wb.cli) : "没装：先装 Node.js，再在终端执行 npm install -g @tencent-ai/codebuddy-code"}</span></div>
+        <div class="check"><span>${wb.key ? "✅" : "⬜"}</span><b>访问密钥</b><span class="muted">${wb.key ? `已配置（${esc(keys.workbuddy)}）` : "在 WorkBuddy 网页的「API 密钥」页复制（ck_ 开头）"}</span></div>
+        <div class="row" style="margin-top:8px"><input id="wbkey" type="password" class="grow" placeholder="${wb.key ? "留空不改" : "粘贴 ck_ 开头的密钥"}">
+          <button class="btn" onclick="saveWbKey()">保存</button><button class="btn" ${wb.key && wb.cli ? "" : "disabled"} onclick="testWb()">试一下</button></div>
+        <div id="wbtest" class="small" style="margin-top:6px"></div>
+        <div class="hint">填了以后所有 AI 分析只走公司 WorkBuddy，不再直连其他 AI 服务</div>`)}
+      ${step(3, mc.installed, "接入 WorkBuddy（MCP）", `
+        <div>接好后在 WorkBuddy 里直接问，比如「上周和供应商的周会定了什么」「最近一个月谁提过 UAT 环境」。WorkBuddy 通过 MCP 读本机的逐字稿和纪要，只读、只在本机。</div>
+        ${mc.workbuddy ? `<div class="row" style="margin-top:10px"><button class="btn primary" onclick="installMcp()">${mc.installed ? "重新写入" : "一键写入 WorkBuddy 配置"}</button>
+          <span class="muted small">写进 ${esc(mc.path)}，原文件先备份，只加这一项</span></div>` : `<div style="color:var(--warn);margin-top:8px">没找到 WorkBuddy，先安装并登录；或按下面手动配置</div>`}
+        <div class="muted small" style="margin-top:10px">写入后重启 WorkBuddy，到「设置 → MCP」确认 meeting-scribe 已开启；第一次调用会弹授权确认。手动配置就把这段加进 MCP 配置：</div>
+        <pre style="background:var(--chip);padding:10px;border-radius:8px;overflow:auto;font-size:12px">${esc(snippet)}</pre>
+        <div class="hint">管理页要开着 MCP 才能用（开机自启见「状态」页）。在公司电脑上接入前，先确认公司对 AI 工具接入连接器的规定</div>`)}
+      ${step(4, null, "检查一遍", `<button class="btn" onclick="go('doctor')">去「状态」页自检</button> <span class="muted small">录音权限、开机自启、处理失败的会都在那里</span>`)}`);
+    for (const [id, v] of Object.entries(kept)) if (v != null && $("#" + id)) $("#" + id).value = v;
+    if (pr.running) timer = setTimeout(() => tab === "setup" && VIEWS.setup(), 1500);  // 下载中每 1.5 秒刷进度，下完自动变绿
+  },
+
+  // 设置：你自己 → 功能开关 → 模型和 key → 文件夹 → 高级（折叠）；底部保存栏常驻
+  async settings() {
+    const {config: c, keys, key_names} = await api("/config");
+    window._cfg = c;
+    const inp = (label, id, val, hint = "", type = "text") => `<label for="${id}">${label}</label><div><input id="${id}" type="${type}" value="${esc(val)}">${hint ? `<div class="hint">${hint}</div>` : ""}</div>`;
+    const sw = (id, val, title, hint, parent = "") => `<div class="switch"><input type="checkbox" id="${id}" ${val ? "checked" : ""} ${parent ? `data-parent="${parent}"` : ""}>
+      <div><b>${title}</b><div class="hint">${hint}</div></div></div>`;
+    const key = (k, label = "key") => inp(label, "key-" + k, "", keys[k] ? `已配置（${keys[k]}），留空不改；存进系统凭据库，不写文件` : "未配置", "password");
+    paint(`
+      <div class="card"><h2>你自己</h2><div class="form">
+        ${inp("你的名字", "me_name", c.me_name, "逐字稿里「我」显示成这个名字，「我的待办」也按它判断")}
+        <label for="context">团队/业务背景</label><div><textarea id="context" rows="2">${esc(c.context)}</textarea>
+          <div class="hint">帮 AI 认人和提炼，例：XX 公司数字化团队，常聊订单、会员</div></div>
+      </div></div>
+
+      <div class="card" id="rec-card"><h2>录音</h2><div class="muted">读取录音 App 状态…</div></div>
+
+      <div class="card"><h2>功能</h2>
+        ${sw("llm_enabled", c.llm.enabled, "AI 分析（总开关）", "关掉后完全不调 AI，只做语音转文字和声纹认人")}
+        ${sw("llm_auto", c.llm.auto, "每场自动 AI 分析", "默认关：只转写，重要会议在详情页点「AI 分析」。打开后每场会都自动分析，一小时的会约 20 万 tokens", "llm_enabled")}
+        ${sw("summary", c.summary.enabled, "会议提炼", "结论、我的待办、已定、待确认、需求点、分歧，并对照之前几场会的未完事项", "llm_enabled")}
+        ${sw("voice_enabled", c.voice.enabled, "声纹识别", "本机计算不上传；关掉后只靠参会名单和语义认人")}
+        ${sw("auto_enroll", c.voice.auto_enroll, "自动收录声纹", "只收你自己，以及 AI 高把握且有参会名单佐证的人", "voice_enabled")}
+        ${sw("merge", c.voice.merge, "合并被拆开的说话人", "同场声音很像的标签并成一个人；多人共用会议室设备时可能误并", "voice_enabled")}
+        ${sw("notify", c.notify, "系统通知", "逐字稿生成、AI 分析完成、处理失败时弹 macOS 通知")}
+        ${sw("hotwords", c.asr.hotwords, "热词", "人员名单和词表里的标准写法自动同步成热词，转写时少出错")}
+      </div>
+
+      <div class="card" id="wb-card"><h2>词库</h2><div class="muted">读取中…</div></div>
+
+      <div class="card"><div class="row"><h2 class="grow" style="margin:0">模型和 key</h2><button class="btn" onclick="testKeys()">测试 key</button></div>
+        <div id="keytest" style="margin:8px 0"></div>
+        <h3>转写</h3>${sw("asr_local", (c.asr.engine || "local") === "local", "本机转写（录音不出电脑）", "默认开：本机 Qwen3-ASR 识别，一小时的会约 10 分钟出结果，不支持热词（同词异写交给 AI 校对统一）。关掉改用阿里云百炼：更快、带热词，但录音要上传")}
+        <h3>阿里云百炼（关掉本机转写时用）</h3><div class="form">${key("asr")}${inp("转写模型", "asr_model", c.asr.model, "paraformer-v2：约 0.29 元/小时（默认）；fun-asr：约 0.79 元/小时，断句标点更自然，个别词互有对错。两条音轨各算一次")}</div>
+        <h3>AI 校对和提炼</h3><div class="form">${key("workbuddy", "公司 WorkBuddy 密钥")}${key("llm", "其他接口 key")}
+          ${inp("接口地址", "llm_base", c.llm.base_url, "任何兼容 OpenAI 的接口，如 https://api.deepseek.com")}
+          ${inp("模型", "llm_model", c.llm.model, "deepseek-v4-pro 质量好；deepseek-flash 便宜不少，认人和提炼质量要再测")}</div>
+      </div>
+
+      <div class="card"><h2>文件夹</h2><div class="form">
+        ${inp("录音文件夹", "rec", c.recordings_dir, "MeetingTranscriber 的输出")}
+        ${inp("逐字稿输出", "out", c.output_dir, "可以填 Obsidian 库里的文件夹；人员名单、词表也放在这里")}
+      </div></div>
+
+      <div class="card"><details class="adv"><summary>高级</summary><div class="form" style="margin-top:14px">
+        ${inp("同一人阈值", "strong", c.voice.strong, "声纹相似度高于它算强证据，默认 0.6", "number")}
+        ${inp("合并阈值", "merge_at", c.voice.merge_at, "同场两个标签相似度高于它就并成一人，默认 0.75", "number")}
+        ${inp("提炼对照场数", "history", c.summary.history, "「和之前会议的连接」看最近几场会，默认 5", "number")}
+        <label>网络</label><div class="switch" style="border:0;padding:0"><input type="checkbox" id="proxy" ${c.use_system_proxy ? "checked" : ""}>
+          <div><b>走系统代理</b><div class="hint">百炼和 DeepSeek 在国内，建议关；经代理传大文件会被断开</div></div></div>
+      </div></details></div>
+
+      <div class="savebar"><span class="muted small" id="sdirty"></span><button class="btn primary" onclick="saveSettings()">保存设置</button></div>`);
+    syncSwitches();
+    recCard();
+    wbCard();
+  },
+};
+
+// ---------- 会议详情 ----------
+function showPane(p, initial) {
+  if (!document.getElementById("p-" + p)) p = "transcript";  // 上一场停在「业务口径」，这场没有这个 Tab
+  window._mtab = p;
+  document.querySelectorAll(".pane").forEach((x) => x.classList.toggle("on", x.id === "p-" + p));
+  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.p === p));
+  if (!initial) window.scrollTo(0, 0);
+}
+function seek(t, play = true) {
+  const a = $("#player");
+  if (!a) return;
+  a.currentTime = t;
+  if (play) a.play();
+}
+let lastNow;
+function followPlayback(cur) {
+  const ps = [...document.querySelectorAll(".para")];
+  let now = ps[0];
+  for (const p of ps) { if (+p.dataset.t > cur) break; now = p; }
+  if (!now || now === lastNow) return;
+  lastNow?.classList.remove("now"); now.classList.add("now"); lastNow = now;
+  if ($("#follow")?.checked && window._mtab === "transcript") now.scrollIntoView({behavior: "smooth", block: "center"});
+}
+// 纪要里点时间戳：切到逐字稿、定位高亮，并从这一句开始播
+function jump(ts) {
+  const [mm, ss] = String(ts).split(":").map(Number), sec = mm * 60 + ss;
+  showPane("transcript");
+  let el;
+  for (const p of document.querySelectorAll(".para")) { if (+p.dataset.t > sec) break; el = p; }
+  el ??= $(".para");
+  if (!el) return;
+  el.scrollIntoView({behavior: "smooth", block: "center"});
+  el.classList.add("hit"); setTimeout(() => el.classList.remove("hit"), 2000);
+  seek(+el.dataset.t);
+}
+function filterParas() {
+  const q = $("#q").value.trim(), off = new Set([...document.querySelectorAll(".spk.off")].map((x) => x.dataset.who));
+  for (const p of document.querySelectorAll(".para")) {
+    const txt = p.querySelector(".txt"), raw = txt.textContent;
+    p.style.display = off.has(p.dataset.who) || (q && !raw.includes(q)) ? "none" : "";
+    txt.innerHTML = q ? esc(raw).replaceAll(esc(q), `<mark>${esc(q)}</mark>`) : esc(raw);
+  }
+}
+function toggleWho(el) { el.classList.toggle("off"); filterParas(); }
+const tsl = (ts) => ts && /^\d+:\d+$/.test(ts) ? `<a class="ts" href="javascript:jump('${ts}')">${ts}</a>` : "";
+
+// 各方立场与利益：会上有部门博弈才有（用户 10-27：各自为利益争、谁妥协、怎么把多方利益理顺推进）
+// 论据成色单独上色：站不住的照样可能推成，别和推动力混看
+const logicPill = (t) => { t = t || ""; const k = t.startsWith("站得住") ? "ok" : (t.startsWith("有漏洞") || t.startsWith("不成立")) ? "warn" : ""; const [h, ...r] = t.split(/[：:]/); return t ? `<span class="pill ${k}">${esc(h)}</span> ${esc(r.join("："))}` : ""; };
+function stakesHtml(st) {
+  if (!st || !(st.parties?.length || st.moves?.length)) return "";
+  return `<h3>各方立场与利益</h3>
+    ${st.parties?.length ? `<table><tr><th>一方</th><th>代表</th><th>要什么</th><th>主张</th><th>底线</th><th>论据</th><th>推动力</th><th></th></tr>${st.parties.map((x) => `<tr><td><b>${esc(x.party)}</b></td><td>${esc(x.people)}</td><td>${esc(x.wants)}</td><td>${esc(x.stance)}</td><td class="muted">${esc(x.bottom_line)}</td><td>${logicPill(x.logic)}</td><td>${esc(x.clout)}</td><td>${tsl(x.ts)}</td></tr>`).join("")}</table>` : ""}
+    ${st.parties?.some((x) => x.fallback || x.tactics) ? `<table><tr><th>一方</th><th>退路</th><th>推法</th></tr>${st.parties.map((x) => `<tr><td><b>${esc(x.party)}</b></td><td>${esc(x.fallback)}</td><td>${esc(x.tactics)}</td></tr>`).join("")}</table>` : ""}
+    ${st.moves?.length ? `<ul>${st.moves.map((x) => `<li><span class="pill">${esc(x.type)}</span> <b>${esc(x.issue)}</b>：${esc(x.what)}${x.result ? ` <span class="muted">→ ${esc(x.result)}</span>` : ""}${tsl(x.ts)}</li>`).join("")}</ul>` : ""}
+    ${st.decision_rights?.length ? `<h3>谁说了算</h3><table><tr><th>事</th><th>有权拍板</th><th>能卡住</th><th>会上谁说定了</th><th>状态</th><th></th></tr>${st.decision_rights.map((x) => `<tr><td>${esc(x.item)}</td><td><b>${esc(x.decider)}</b></td><td>${esc(x.veto)}</td><td>${esc(x.announced_by)}</td><td>${x.settled === "定了" ? `<span class="pill ok">定了</span>` : `<span class="pill warn">${esc(x.settled)}</span>`}</td><td>${tsl(x.ts)}</td></tr>`).join("")}</table>` : ""}
+    ${st.shifts?.length ? `<h3>推出去的活与责任</h3><ul>${st.shifts.map((x) => `<li>${esc(x.from)} → <b>${esc(x.to)}</b>：${esc(x.what)} <span class="pill">${esc(x.response)}</span>${tsl(x.ts)}</li>`).join("")}</ul>` : ""}`;
+}
+// 发言分布：算出来的，不靠 AI
+function talkHtml(t) {
+  if (!t?.rows?.length) return "";
+  return `<div class="card"><h3 style="margin-top:0">发言分布</h3><table><tr><th>人</th><th>时长</th><th>占比</th><th>句数</th><th>打断别人</th></tr>${t.rows.map((d) => `<tr><td><b>${esc(d.name)}</b></td><td>${Math.floor(d.sec / 60)}分${String(d.sec % 60).padStart(2, "0")}秒</td><td><div style="display:flex;align-items:center;gap:6px"><div style="height:8px;width:${d.share * 1.2}px;background:var(--accent,#4c6ef5);border-radius:4px"></div>${d.share}%</div></td><td>${d.lines}</td><td>${d.interrupts || ""}</td></tr>`).join("")}</table>${t.silent?.length ? `<p class="muted small">没发言：${esc(t.silent.join("、"))}（线下的人可能算在别人设备上）</p>` : ""}</div>`;
+}
+
+// 纪要排序：结论/背景/冲突 → 下一步/我的待办/待办 → 已定/待确认/需求点 → 现状/口径 → 议题/分歧/连接；可能听错在最后折叠
+const ulist = (items, fn) => `<ul>${items.map((x) => `<li>${fn(x)}</li>`).join("")}</ul>`;
+const secH = (title, items, fn) => items?.length ? `<h3>${title} <span class="muted small">${items.length}</span></h3>${ulist(items, fn)}` : "";
+const dueH = (t) => t.due_date ? ` <span class="pill ok" title="${esc(t.due || "")}">📅 ${esc(t.due_date)}</span>` : (t.due ? ` <span class="muted">（${esc(t.due)}）</span>` : "");
+const todoH = (t) => `${esc(t.text)}${t.kind === "口头承诺" ? ` <span class="pill warn" title="会上随口答应的，没明说是待办">口头</span>` : ""}${t.mine ? "" : ` <span class="pill">${esc(t.owner || "待定")}</span>`}${dueH(t)}${tsl(t.ts)}`;
+// 会上有立场分歧/博弈才出「博弈」页签
+const hasStakes = (s) => { s = s || {}; const st = s.stakes || {}; return !!(st.parties?.length || st.moves?.length || st.decision_rights?.length || st.shifts?.length || s.disagreements?.length); };
+const hasBiz = (s) => !!(s?.current_state?.length || s?.systems_data?.length);
+
+// 头部参会人：公司 → 团队，名字后面带负责产品
+function attendeesHtml(a) {
+  if (!a?.count) return "";
+  return `<div class="small" style="margin-top:6px">${a.groups.map((c) => `<div style="margin:2px 0"><b>${esc(c.company || "公司待补")}</b> <span class="muted">${c.teams.reduce((n, t) => n + t.people.length, 0)}</span>　${c.teams.map((t) => `<span class="muted">${esc(t.team || "团队待补")}</span> ${t.people.map((p) => esc(p.name) + (p.product ? `<span class="muted">（${esc(p.product)}）</span>` : "")).join("、")}`).join("　·　")}</div>`).join("")}${a.note ? `<div class="muted">${esc(a.note)}</div>` : ""}</div>`;
+}
+
+// 概览：要做什么——结论、背景、和之前不一致、下一步/对我方影响、我的待办、时间节点
+function overviewHtml(s) {
+  if (!s || !Object.keys(s).length) return `<div class="card muted">还没有纪要（会议提炼没开，或还没处理完）。</div>`;
+  if (s.md) return `<div class="card">${mdHtml(s.md)}</div>`;  // 从纪要补回的会（restore.py）：原文照显示
+  const mine = (s.todos || []).filter((t) => t.mine);
+  return `<div class="card">
+    ${s.tldr?.length ? `<div class="tldr">${s.tldr.map((t) => `<div>${esc(t)}</div>`).join("")}</div>` : ""}
+    ${s.background ? `<p style="margin:12px 0 0"><b>背景</b>：${esc(s.background)}</p>` : ""}
+    ${conflictHtml(s)}
+    ${s.next_steps?.plan || s.next_steps?.impact_on_me?.length ? `<h3>下一步</h3>${s.next_steps.plan ? `<p>${esc(s.next_steps.plan)}</p>` : ""}${s.next_steps.impact_on_me?.length ? `<div class="mine"><b>对我方的影响</b>${ulist(s.next_steps.impact_on_me, (x) => `${esc(x.text)}${tsl(x.ts)}`)}</div>` : ""}` : ""}
+    ${mine.length ? `<div class="mine" style="margin-top:14px"><h3>⭐ 我的待办 <span class="muted small">${mine.length}</span></h3>${ulist(mine, todoH)}</div>` : ""}
+    ${secH("时间节点", s.milestones, (x) => `<b>${esc(x.date_iso || x.date)}</b> ${esc(x.what)}${x.who ? ` <span class="muted">（${esc(x.who)}）</span>` : ""}${tsl(x.ts)}`)}
+  </div>`;
+}
+
+// Tab 定位（用户 10-28）：概览/业务口径/纪要明细/博弈 = AI 读出来的会议内容；逐字稿 = 原文；
+// 说话人 = 谁是谁（认人/更正）+ 谁说了多少（发言分布，算出来的）。博弈只在会上真有立场分歧时出现
+function peopleHtml(d) {
+  const s = d.summary || {};
+  const card = stakesHtml(s.stakes) + secH("分歧与立场", s.disagreements, (x) => `<b>${esc(x.topic)}</b>${tsl(x.ts)}<ul style="list-style:none;padding-left:4px">${(x.positions || []).map((p) => `<li><span class="dot" style="background:${colorOf(p.who)}"></span>${esc(p.who)}：${esc(p.stance)}${p.reason ? ` <span class="muted">（${esc(p.reason)}）</span>` : ""}</li>`).join("")}${(x.others || []).map((o) => `<li class="muted" style="margin-left:14px">↳ <span class="dot" style="background:${o.side ? colorOf(o.side) : "#bbb"}" title="${o.side ? "偏 " + esc(o.side) : "中立"}"></span>${esc(o.who)} <span class="pill">${esc(o.lean)}</span>${o.side ? ` <span class="small">偏 ${esc(o.side)}</span>` : ""} ${esc(o.note)}${tsl(o.ts)}</li>`).join("")}</ul>`);
+  return card ? `<div class="card">${card.replace("<h3>", '<h3 style="margin-top:0">')}</div>` : "";
+}
+
+// 业务口径：现状流程（人工环节标出）、系统与数据口径
+function bizHtml(s) {
+  return `<div class="card">
+    ${s.current_state?.length ? `<h3 style="margin-top:0">现状</h3><ol>${s.current_state.map((c) => `<li>${esc(c.step)}${c.system || c.actor ? ` <span class="muted">（${esc([c.system, c.actor].filter(Boolean).join("、"))}）</span>` : ""}${c.manual ? ` <span class="pill warn">人工</span>` : ""}${tsl(c.ts)}${c.pain ? `<div class="muted">⚠️ ${esc(c.pain)}</div>` : ""}</li>`).join("")}</ol>` : ""}
+    ${s.systems_data?.length ? `<h3${s.current_state?.length ? "" : ' style="margin-top:0"'}>系统与数据口径</h3><table><tr><th>系统/文件</th><th>字段/规则</th><th>内容</th><th></th></tr>${s.systems_data.map((x) => `<tr><td>${esc(x.system)}</td><td>${esc(x.item)}</td><td>${esc(x.detail)}</td><td>${tsl(x.ts)}</td></tr>`).join("")}</table>` : ""}
+  </div>`;
+}
+
+// 纪要明细：待办/已定/待确认/需求点/进度/议题/连接，统一的词、可能听错、AI 用量垫底
+// ponytail: 只认纪要里出现的几种写法（## 标题、- 列表、| 表格 |、**粗体**、> 引用），够显示补回的纪要
+function mdHtml(md) {
+  const inl = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`(.+?)`/g, "<code>$1</code>");
+  const out = []; let list = false, table = null;
+  const flush = () => { if (list) { out.push("</ul>"); list = false; } if (table) { out.push(`<table>${table.join("")}</table>`); table = null; } };
+  for (const line of md.split("\n")) {
+    if (line.startsWith("|")) {
+      if (list) { out.push("</ul>"); list = false; }
+      if (/^\|[\s|:-]+\|$/.test(line)) continue;
+      const cells = line.slice(1, -1).split(/(?<!\\)\|/).map((c) => inl(c.trim().replace(/\\\|/g, "|")));
+      const tag = table ? "td" : "th";
+      (table ||= []).push(`<tr>${cells.map((c) => `<${tag}>${c}</${tag}>`).join("")}</tr>`);
+      continue;
+    }
+    if (table) flush();
+    if (line.startsWith("- ")) { if (!list) { out.push("<ul>"); list = true; } out.push(`<li>${inl(line.slice(2).replace(/^\[[ x]\] /, ""))}</li>`); continue; }
+    flush();
+    if (line.startsWith("## ")) out.push(`<h3>${inl(line.slice(3))}</h3>`);
+    else if (line.startsWith("> ")) out.push(`<p class="muted">${inl(line.slice(2))}</p>`);
+    else if (line.trim()) out.push(`<p>${inl(line)}</p>`);
+  }
+  flush();
+  return out.join("");
+}
+
+function detailHtml(d) {
+  const s = d.summary || {}, others = (s.todos || []).filter((t) => !t.mine);
+  if (s.md) return `<div class="card muted">这场是从 Obsidian 纪要补回的，全部内容在「AI 分析」里。</div>`;
+  const st = {"已完成": "ok", "有进展": "ok", "有变化": "warn", "本场未提": ""};
+  return `<div class="card">
+    ${secH("待办", others, todoH).replace("<h3>", '<h3 style="margin-top:0">')}
+    ${secH("已定", s.decisions, (x) => `${esc(x.text)}${x.by ? ` <span class="muted">（${esc(x.by)}）</span>` : ""}${tsl(x.ts)}`)}
+    ${secH("没定 / 待确认", s.open_questions, (q) => `${esc(q.text)}${q.who ? ` <span class="muted">—— ${esc(q.who)} 确认</span>` : ""}${tsl(q.ts)}`)}
+    ${s.requirements?.length ? `<h3>需求点 <span class="muted small">${s.requirements.length}</span></h3><table><tr><th>需求</th><th>提出人</th><th>涉及系统</th><th>优先级信号</th><th></th></tr>
+      ${s.requirements.map((q) => `<tr><td>${esc(q.text)}</td><td>${esc(q.raised_by)}</td><td>${esc(q.system)}</td><td class="muted">${esc(q.signal)}</td><td>${tsl(q.ts)}</td></tr>`).join("")}</table>` : ""}
+    ${s.progress?.length ? `<h3>进度 <span class="muted small">${s.progress.length}</span></h3><table><tr><th>团队/人</th><th>进展</th><th>下一步</th><th>阻塞/风险</th><th>时间节点</th><th></th></tr>${s.progress.map((x) => `<tr><td><b>${esc(x.who)}</b></td><td>${esc(x.done)}</td><td>${esc(x.next)}</td><td>${x.risk ? `<span style="color:#c92a2a">${esc(x.risk)}</span>` : ""}</td><td class="muted">${esc(x.dates)}</td><td>${tsl(x.ts)}</td></tr>`).join("")}</table>` : ""}
+    ${s.topics?.length ? `<h3>议题</h3>${ulist(s.topics, (t) => `<b>${esc(t.title)}</b>${tsl(t.start)}<div class="muted">${esc(t.summary)}</div>`)}` : ""}
+    ${secH("和之前会议的连接", s.followups, (f) => `<span class="pill ${st[f.status] ?? ""}">${esc(f.status)}</span> ${esc(f.item)} <span class="muted">（${esc(f.from)}）</span>${f.detail ? "：" + esc(f.detail) : ""}${tsl(f.ts)}`)}
+  </div>
+  ${d.terms.length ? `<div class="card"><h3 style="margin-top:0">本场统一的词</h3>${d.terms.map((t) => `<div class="small">${t.variants.map(esc).join("、")} → <b>${esc(t.canonical)}</b></div>`).join("")}</div>` : ""}
+  ${checkHtml(d)}
+  ${d.usage.length ? `<div class="muted small">本场 AI 用量：${d.usage.map((u) => `${esc(u.step)} ${esc(u.model)} ${(u.in + u.out).toLocaleString()} tokens${u.credit ? `（${u.credit} 积分）` : ""}`).join("，")}</div>` : ""}`;
+}
+
+// 楼层：先看要做什么（结论/下一步/待办），再看依据，核对类放最后。和之前已定不一致少见但要紧，放结论下面
+function conflictHtml(s) {
+  const c = s?.conflicts || [];
+  return c.length ? `<div class="mine" style="border-color:#f3e2bf;margin-top:12px">${c.map((x) => `<div>⚠️ <b>和之前已定不一致</b>：${esc(x.now)}${tsl(x.ts)}<div class="muted">之前（${esc(x.from)}）：${esc(x.before)}</div></div>`).join("")}</div>` : "";
+}
+// 可能听错：放纪要最后、默认折叠（逐字稿里对应句子已标黄）
+function checkHtml(d) {
+  const s = d.suspects || [];
+  if (!s.length) return "";
+  return `<details class="card"><summary><b>可能听错</b> <span class="muted small">${s.length} 处，逐字稿里已标黄</span></summary><ul>
+    ${s.map((x) => `<li>「${esc(x.text.slice(0, 40))}」${tsl(x.ts)}<div class="muted">${esc(x.reason)}</div></li>`).join("")}
+  </ul></details>`;
+}
+const susOf = (d, p) => (d.suspects || []).find((s) => s.t >= p.t && s.t < (d.paras[d.paras.indexOf(p) + 1]?.t ?? 1e9));
+// 新名词：AI 推测含义，你改一下（或直接）确认就进名词表
+function termsHtml(d) {
+  if (!d.new_terms.length) return "";
+  return `<div class="card"><h3 style="margin-top:0">新名词 <span class="muted small">AI 按上下文推测，确认后进名词表，以后认人、提炼、热词都会用</span></h3>
+    ${d.new_terms.map((n, i) => `<div id="term-${i}"><div class="row" style="margin:8px 0"><input id="tn-${i}" value="${esc(n.term)}" title="听错了直接改名字" style="width:110px;font-weight:600">
+      <input id="tm-${i}" value="${esc(n.guess)}" style="flex:1;min-width:240px">${tsl(n.ts)}
+      <button class="btn" onclick="confirmTerm(${i})">确认</button></div>
+      <div class="muted small" style="margin-left:100px">${esc(n.evidence || "")}</div></div>`).join("")}</div>`;
+}
+async function confirmTerm(i) {
+  const n = window._d.new_terms[i];
+  const term = $("#tn-" + i).value.trim() || n.term;  // 10-27：AI 把 VSM 听成 VM，名字也要能改
+  await api("/terms", {method: "POST", body: {term, meaning: $("#tm-" + i).value, source: `${window._d.title} ${window._d.start.slice(5, 10)}`}});
+  toast(`「${term}」已进名词表`);
+  // 原地划掉这一行，不重绘整页（重绘会先出加载占位，滚动位置被压回顶部）
+  const row = $("#term-" + i); row.innerHTML = `<div class="muted small" style="margin:8px 0">✓ ${esc(term)} 已进名词表</div>`;
+}
+// 说话人：没认出或把握不足的展开放前面；已认出（把握高）折成一行，点开才能试听/更正
+function speakersHtml(d, base, busy) {
+  if (!d.labels.length) return `<div class="card"><p class="muted">处理完才有说话人</p></div>`;
+  const done = (l) => (l.name && l.speaker.confidence === "high") || l.tag.startsWith("听不清");
+  const voice = (l) => l.voice.length ? l.voice.map((v) => esc(v[0]) + " " + Math.round(v[1] * 100) + "%").join("、") : "—";
+  const body = (l) => `
+    <div class="muted" style="margin:6px 0">${esc(l.speaker.evidence || "")}</div>
+    <div class="muted" style="margin:6px 0">「${esc(l.sample)}」</div>
+    <div class="row"><audio controls preload="none" src="/api/meetings/${base}/clip/${encodeURIComponent(l.tag)}"></audio>
+      <input list="names" placeholder="是谁？选或直接输入" id="n-${l.tag}" value="${esc(l.name)}">
+      <button class="btn primary" ${busy ? "disabled" : ""} onclick="enroll('${base}','${l.tag}')">${done(l) ? "更正" : "记住"}</button>
+      ${busy ? `<span class="muted">处理中，完成后可操作</span>` : ""}</div>`;
+  const tags = (l) => l.tags.map((t) => `<span class="pill">${esc(t)}</span>`).join("");
+  // 说话多的排前面，「听不清」垫底（用户 10-27）
+  const byTalk = (a, b) => (a.tag.startsWith("听不清") - b.tag.startsWith("听不清")) || b.lines - a.lines;
+  const todo = d.labels.filter((l) => !done(l)).sort(byTalk), ok = d.labels.filter(done).sort(byTalk);
+  const sameGroup = (a, b) => d.labels.some((l) => l.tags.includes(a) && l.tags.includes(b));
+  const same = d.same.filter((x) => !sameGroup(x[0], x[1]));  // 已经并进同一张卡片的就不再提示
+  return `<div class="card">
+    ${todo.length ? `<p class="muted">听一下声音，填名字点「记住」：这段声音存进声纹库，逐字稿自动重出，以后的会也能认出。下拉里没有的人直接输入名字，会自动加进人员名单。</p>
+      ${todo.map((l) => `<div class="label-card"><div class="row">${tags(l)}<b>${esc(l.name || "未识别")}</b>
+        ${l.tags.length > 1 ? `<span class="pill warn">声音很像，已合并为一人</span>` : ""}
+        <span class="muted">${esc(l.speaker.confidence || "")} · ${l.lines} 句 · 声纹最像：${voice(l)}</span></div>${body(l)}</div>`).join("")}`
+      : `<p class="muted">所有说话人都已认出。认错了点开对应的人更正。</p>`}
+    ${ok.map((l) => `<details class="label-row"><summary>
+        <span class="dot" style="background:${colorOf(l.name)}"></span><b>${esc(l.name)}</b> <span class="muted">· ${l.lines} 句 · 声纹最像：${voice(l)}</span>
+        <span class="muted grow" style="text-align:right">试听 / 更正 ▾</span></summary>${body(l)}</details>`).join("")}
+    ${same.length ? `<p class="muted small">声音很像（可能是同一人被拆开）：${same.map((x) => `${esc(x[0])}↔${esc(x[1])} ${x[2]}`).join("，")}</p>` : ""}
+  </div>`;
+}
+// @我的问题 + 我问过的：会中实时看，散会后留在详情「会中记录」
+function liveRecordHtml(all, qa, notes = []) {
+  const asks = all.filter((a) => !a.closed), closed = all.filter((a) => a.closed);
+  return `${notes.length ? `<div class="card"><h3 style="margin-top:0">我的速记 <span class="muted small">${notes.length}</span></h3>
+    ${notes.map((x) => `<div class="small" style="margin:4px 0"><span class="muted">${esc(x.at)}</span> ${esc(x.text)}</div>`).join("")}</div>` : ""}<div class="card"><h3 style="margin-top:0">@我的问题 <span class="muted small">${asks.length}</span></h3>
+    ${asks.length ? asks.map((a) => `<div class="label-card"><div><b>[${esc(a.ts)}] ${esc(a.who)}</b>：${esc(a.question)}</div>
+      <div class="muted" style="margin:6px 0">背景：${esc(a.background)}</div><div class="mine">建议回答：${esc(a.answer)}</div></div>`).join("")
+      : `<p class="muted">还没有冲你来的问题。</p>`}
+    ${closed.length ? `<details class="small" style="margin-top:8px"><summary class="muted">已撤 ${closed.length} 条（被别人接走或澄清和你无关）</summary>${closed.map((a) => `<div class="muted" style="margin:6px 0">[${esc(a.ts)}] ${esc(a.who)}：${esc(a.question)} —— ${esc(a.closed)}</div>`).join("")}</details>` : ""}</div>
+  ${qa.length ? `<div class="card"><h3 style="margin-top:0">我问过的</h3>${qa.map((x) => `<div class="label-card"><div><b>[${esc(x.at)}] ${esc(x.q)}</b></div>
+    <div style="margin-top:6px;white-space:pre-wrap">${esc(x.answer)}</div>${x.refs?.length ? `<div class="muted small">依据：${x.refs.map(esc).join("、")}</div>` : ""}</div>`).join("")}</div>` : ""}`;
+}
+async function meetingAsk(base) {
+  const q = $("#dq").value.trim();
+  if (!q) return;
+  const b = $("#dq-btn"); b.disabled = true; b.textContent = "思考中…";
+  try { await api(`/meetings/${base}/ask`, {method: "POST", body: {q}}); window._mtab = "live"; VIEWS.meeting(base); }
+  catch (e) { toast("没答上：" + e.message); b.disabled = false; b.textContent = "问"; }
+}
+async function meetingScan(base) {
+  const b = $("#dscan-btn"); b.disabled = true; b.textContent = "找中…（约半分钟）";
+  try { const r = await api(`/meetings/${base}/asks`, {method: "POST"}); toast(`找到 ${r.length} 条冲你来的问题`); window._mtab = "live"; VIEWS.meeting(base); }
+  catch (e) { toast("没找成：" + e.message); b.disabled = false; b.textContent = "找 @我的问题"; }
+}
+async function liveForce() {
+  await api("/live/force", {method: "POST"}); toast("已打开，下一轮（15 秒内）开始补转"); window._liveDraw?.();
+}
+async function liveNote() {
+  const text = $("#lv-n").value.trim();
+  if (!text) return;
+  try { await api("/live/note", {method: "POST", body: {text}}); $("#lv-n").value = ""; toast("记下了"); await window._liveDraw?.(); }
+  catch (e) { toast("没记上：" + e.message); }
+}
+async function askAll() {
+  const q = $("#aq").value.trim();
+  if (!q) return;
+  const b = $("#aq-btn"); b.disabled = true; b.textContent = "翻会议中…";
+  try { await api("/ask", {method: "POST", body: {q}}); $("#aq").value = ""; }
+  catch (e) { toast("没答上：" + e.message); }
+  finally { b.disabled = false; b.textContent = "问"; }
+  $("#ask-all").innerHTML = askAllHtml(await api("/ask"), true);
+}
+function askAllHtml(hist, openFirst = false) {  // 问过的默认折叠，别把会议列表挤出首屏；刚问完的那条展开
+  return hist.slice(0, 5).map((x, i) => `<details class="label-card" ${openFirst && !i ? "open" : ""}><summary><b>${esc(x.q)}</b> <span class="muted small">${esc(x.at)}</span></summary>
+    <div style="margin-top:6px;white-space:pre-wrap;max-height:360px;overflow:auto">${esc(x.answer)}</div>
+    ${x.refs?.length ? `<div class="muted small" style="margin-top:4px">依据：${refGroups(x.refs).map((g) => `<a href="#meeting/${encodeURIComponent(g.base)}">${esc(g.date)} ${esc(g.title)}</a>${g.ts.length ? " " + g.ts.map(esc).join(" ") : ""}`).join("；")}</div>` : ""}</details>`).join("");
+}
+function refGroups(refs) {  // 同一场会的多个时间点并成一条，按时间排
+  const by = {};
+  for (const r of refs) (by[r.base] ??= {...r, ts: []}).ts.push(...(r.ts ? [r.ts] : []));
+  return Object.values(by).map((g) => ({...g, ts: [...new Set(g.ts)].sort()}));
+}
+async function liveAsk() {
+  const q = $("#lv-q").value.trim();
+  if (!q) return;
+  const b = $("#lv-btn"); b.disabled = true; b.textContent = "思考中…";
+  try { await api("/live/ask", {method: "POST", body: {q}}); $("#lv-q").value = ""; await window._liveDraw?.(); }
+  catch (e) { toast("没答上：" + e.message); }
+  finally { b.disabled = false; b.textContent = "问"; }
+}
+async function offline(action) {
+  let title;
+  if (action === "start") { title = prompt("会议名称（可留空，AI 分析时会按内容起标题）", "线下会议"); if (title === null) return; }
+  const r = await api("/record", {method: "POST", body: {action, title}});
+  toast(action === "start" ? "开始录音" : r.base ? "已结束，正在转写" : "太短，已丢弃");
+  VIEWS.meetings();
+}
+async function analyze(base, again) {
+  if (again && !confirm("重新 AI 分析会再调用一次模型（花 token），确定？")) return;
+  await api(`/meetings/${base}/analyze`, {method: "POST"}); toast("AI 分析中，完成后自动刷新"); go("meeting", base);
+}
+async function delMeeting(base, title = window._d.title) {
+  if (!confirm(`删除「${title}」？本机的录音、转写、Obsidian 逐字稿、截图附件和这场收录的声纹都会删掉，不能恢复。`)) return;
+  await api("/meetings/" + base, {method: "DELETE"}).then(() => { toast("已删除"); tab === "meetings" ? VIEWS.meetings() : go("meetings"); }, (e) => toast(e.message));
+}
+async function reprocess(base) { await api(`/meetings/${base}/process`, {method: "POST"}); toast("已开始重新处理"); go("meeting", base); }
+async function enroll(base, tag) {
+  const name = $("#n-" + CSS.escape(tag)).value.trim();
+  if (!name) return toast("先填名字");
+  if (!confirm(`把「${tag.replaceAll("+", "、")}」的声音存成「${name}」的声纹？\n请确认已获本人同意。`)) return;
+  await api(`/meetings/${base}/enroll`, {method: "POST", body: {tag, name}});
+  toast(`已记住 ${name}，正在重出逐字稿`); go("meeting", base);
+}
+
+// ---------- 人员名单 ----------
+function grow(t) { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }  // 长文本按内容撑高，不截断
+function markDirty(tr) { dirty = true; tr?.classList.add("changed"); const b = $("#psave"); if (b) b.textContent = "保存修改"; }
+document.addEventListener("input", (e) => { if (e.target.matches("#pt textarea")) { grow(e.target); markDirty(e.target.closest("tr")); } });
+function filterPeople() {
+  const q = $("#pq").value.trim().toLowerCase();
+  [...document.querySelectorAll("#pt tr")].slice(1).forEach((tr) =>
+    tr.classList.toggle("hide", !!q && ![...tr.querySelectorAll("textarea")].some((t) => t.value.toLowerCase().includes(q))));
+}
+function addRow() {
+  const tr = document.createElement("tr");
+  tr.innerHTML = window._ph.map(() => `<td><textarea rows="1"></textarea></td>`).join("") + `<td><button class="btn" title="删除这一行" onclick="delRow(this)">✕</button></td>`;
+  $("#pt").rows[0].after(tr); tr.querySelector("textarea").focus(); markDirty(tr);
+}
+function delRow(btn) { const tr = btn.closest("tr"); if (!confirm(`删除「${tr.querySelector("textarea").value || "这一行"}」？保存后生效`)) return; tr.remove(); markDirty(); }
+async function savePeople() {
+  const rows = [...document.querySelectorAll("#pt tr")].slice(1).map((tr) => [...tr.querySelectorAll("textarea")].map((i) => i.value.replace(/\n/g, " ")));
+  await api("/people", {method: "POST", body: {rows}}); dirty = false; toast("名单已保存"); VIEWS.people();
+}
+document.addEventListener("keydown", (e) => {  // ⌘S 保存当前页
+  if ((e.metaKey || e.ctrlKey) && e.key === "s") { e.preventDefault(); if (tab === "people") savePeople(); if (tab === "settings") saveSettings(); }
+});
+
+// ---------- 声纹库 / 设置 ----------
+async function forget(name, sid) {
+  if (!confirm(sid !== undefined ? `删除「${name}」的这段声纹？` : `删除「${name}」的全部声纹？`)) return;
+  await api("/voiceprints/" + encodeURIComponent(name) + (sid !== undefined ? "?sid=" + sid : ""), {method: "DELETE"});
+  toast("已删除"); go("voice");
+}
+document.addEventListener("input", (e) => {
+  if (tab !== "settings" || !e.target.closest("#main") || e.target.closest("#rec-card")) return;  // 录音开关即时生效，不算未保存
+  dirty = true; $("#sdirty").textContent = "有未保存的修改"; syncSwitches();
+});
+function syncSwitches() {  // 子开关依赖父开关：父关了子就灰掉
+  document.querySelectorAll("[data-parent]").forEach((x) => { x.disabled = !$("#" + x.dataset.parent).checked; });
+}
+// 词库卡片：勾选的随「保存设置」生效；文件在 Obsidian 里直接改
+async function wbCard() {
+  const w = await api("/wordbanks");
+  $("#wb-card").innerHTML = `<h2>词库 <span class="muted small">热词 ${w.hotwords} / ${w.cap}</span></h2>
+    <p class="hint">勾上的词库会作为转写热词，让英文缩写、系统名、车型这类词少转错。名额 ${w.cap} 个：人名和你确认过的名词永远优先，词库按下面顺序填。
+      词库文件在 Obsidian「会议逐字稿/_词库/」里，一行一个，随时增删。</p>
+    ${w.banks.map((b) => `<div class="switch"><input type="checkbox" class="wb" data-name="${esc(b.name)}" ${b.enabled ? "checked" : ""}>
+      <div class="grow"><b>${esc(b.name)}</b> <span class="muted small">${b.count} 个词</span></div>
+      <a class="btn" href="obsidian://open?path=${encodeURIComponent(b.path)}">在 Obsidian 打开</a></div>`).join("")}`;
+}
+// 录音卡片：开关直接作用在录音 App 上（会重启它），不走「保存设置」
+async function recCard() {
+  const r = await api("/recorder");
+  if (!r.installed) { $("#rec-card").innerHTML = `<h2>录音</h2><p class="muted">没装 MeetingTranscriber，先按 README 装上。</p>`; return; }
+  const on = r.auto_watch && r.login_item;
+  const apps = ["Teams", "Zoom", "Webex", r.tencent && "腾讯会议", ...r.custom, r.wechat && "微信"].filter(Boolean);
+  $("#rec-card").innerHTML = `<h2>录音</h2>
+    <div class="switch"><input type="checkbox" id="rec_auto" ${on ? "checked" : ""} onchange="setRec()">
+      <div><b>自动录制所有会议</b><div class="hint">开机自动启动录音 App 并开始监听；${["Teams", "Zoom", "Webex", "腾讯会议", ...r.available_custom].join("、")}一开会就自动录，录完自动转文字。改动会立刻重启录音 App。</div>
+      <div class="hint">现在：${on ? `✅ 开机自启、自动监听；会盯 ${apps.join("、")}` : `${r.login_item ? "开机自启" : "❌ 没有开机自启"}，${r.auto_watch ? "启动就监听" : "❌ 启动后不会自动监听（重启电脑后要手动点开始）"}`}</div></div></div>
+    <div class="switch"><input type="checkbox" id="rec_wechat" ${r.wechat ? "checked" : ""} ${on ? "" : "disabled"} onchange="setRec()">
+      <div><b>也录微信通话</b><div class="hint">微信靠麦克风判断，超过 6 秒的语音消息也会被当成通话录下来，私人通话也会录，默认关</div></div></div>`;
+}
+async function setRec() {
+  const auto = $("#rec_auto").checked, wechat = auto && $("#rec_wechat").checked;
+  $("#rec-card").querySelectorAll("input").forEach((x) => (x.disabled = true));
+  try { await api("/recorder", {method: "POST", body: {auto, wechat}}); toast(auto ? "已开启自动录制，录音 App 已重启" : "已关闭自动录制"); }
+  catch (e) { toast(e.message); }
+  recCard();
+}
+async function testKeys() {
+  $("#keytest").innerHTML = `<span class="muted">测试中…</span>`;
+  const cs = (await api("/doctor")).filter((c) => c.name.includes("key"));
+  $("#keytest").innerHTML = cs.map((c) => `<div>${c.ok ? "✅" : "❌"} ${esc(c.name)}：${esc(c.detail)}${c.fix ? `<span style="color:var(--warn)"> · ${esc(c.fix)}</span>` : ""}</div>`).join("");
+}
+async function saveSettings() {
+  const c = structuredClone(window._cfg), v = (id) => $("#" + id).value, ck = (id) => $("#" + id).checked, n = (id) => parseFloat(v(id));
+  Object.assign(c, {me_name: v("me_name"), context: v("context"), recordings_dir: v("rec"), output_dir: v("out"), use_system_proxy: ck("proxy"), notify: ck("notify")});
+  Object.assign(c.asr, {model: v("asr_model"), hotwords: ck("hotwords"), engine: ck("asr_local") ? "local" : "bailian"});
+  Object.assign(c.llm, {enabled: ck("llm_enabled"), auto: ck("llm_auto"), base_url: v("llm_base"), model: v("llm_model")});
+  Object.assign(c.voice, {enabled: ck("voice_enabled"), auto_enroll: ck("auto_enroll"), merge: ck("merge"), strong: n("strong"), merge_at: n("merge_at")});
+  Object.assign(c.summary, {enabled: ck("summary"), history: parseInt(v("history"))});
+  const order = window._cfg.wordbanks || [], on = [...document.querySelectorAll(".wb:checked")].map((x) => x.dataset.name);
+  c.wordbanks = [...order.filter((n) => on.includes(n)), ...on.filter((n) => !order.includes(n))];  // 保留原有顺序，新勾的排后面
+  const keys = Object.fromEntries([...document.querySelectorAll("[id^=key-]")].map((i) => [i.id.slice(4), i.value]));
+  await api("/config", {method: "POST", body: {config: c, keys}}); dirty = false; toast("设置已保存"); VIEWS.settings();
+}
+async function dlModels() { await api("/models/download", {method: "POST"}); VIEWS.setup(); }
+async function saveMirror() {
+  const {config: c} = await api("/config"); c.model_mirror = $("#mirror").value.trim();
+  await api("/config", {method: "POST", body: {config: c, keys: {}}}); toast("下载地址已保存"); VIEWS.setup();
+}
+async function saveWbKey() {
+  const k = $("#wbkey").value.trim(); if (!k) return;
+  const {config: c} = await api("/config");
+  await api("/config", {method: "POST", body: {config: c, keys: {workbuddy: k}}}); toast("密钥已保存"); VIEWS.setup();
+}
+async function testWb() {
+  $("#wbtest").innerHTML = `<span class="muted">调用中，十几秒…</span>`;
+  const r = await api("/wb/test", {method: "POST"}).catch((e) => ({ok: false, detail: e.message}));
+  $("#wbtest").innerHTML = `${r.ok ? "✅" : "❌"} ${esc(r.detail)}`;
+}
+async function installMcp() {
+  try { await api("/mcp/install", {method: "POST"}); toast("已写入，重启 WorkBuddy 生效"); } catch (e) { toast(e.message); }
+  VIEWS.setup();
+}
+// 第一次打开（没指定页面）且模型没下全：先去「开始使用」
+(async () => {
+  if (!location.hash && (await api("/models").catch(() => ({items: []}))).items.some((x) => !x.ok)) location.hash = "#setup";  // hashchange 会渲染
+  else route();
+})();
+</script>
+</body>
+</html>

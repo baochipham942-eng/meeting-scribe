@@ -1,0 +1,35 @@
+# 一行安装脚本在干净的云端机器上从零装：装 uv → 装 scribe → 起管理页 → 接口和 MCP 能用
+name: install
+on: [push, workflow_dispatch]
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        env: {SCRIBE_SRC: "${{ github.workspace }}", SCRIBE_NO_BROWSER: "1"}
+        run: |
+          ./install.ps1
+          if (-not (Get-NetTCPConnection -LocalPort 8767 -State Listen -ErrorAction SilentlyContinue)) {
+            Get-Content "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\meeting-scribe.bat"
+            Get-Content "$env:USERPROFILE\.config\meeting-scribe\web.log" -ErrorAction SilentlyContinue
+            throw "管理页没起来"
+          }
+          $m = Invoke-RestMethod http://127.0.0.1:8767/api/models
+          $m.items | Format-Table key, ok
+          $h = @{Accept = "application/json, text/event-stream"}
+          $r = Invoke-RestMethod -Method Post http://127.0.0.1:8767/mcp -ContentType application/json -Headers $h -Body '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+          $r.result.tools.name
+          if ($r.result.tools.Count -ne 3) { throw "MCP 工具数不对" }
+          scribe doctor
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env: {SCRIBE_SRC: "${{ github.workspace }}"}
+        run: |
+          sh install.sh || { echo "launchd 装不上（云端机器可能没有图形会话），改成手动起"; SCRIBE_NO_AGENT=1 sh install.sh; }
+          curl -fs http://127.0.0.1:8767/api/version || { (scribe web &); sleep 8; }
+          curl -fs http://127.0.0.1:8767/api/models
+          curl -fs -X POST http://127.0.0.1:8767/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | grep -o '"name":"[a-z_]*"'
+          scribe doctor

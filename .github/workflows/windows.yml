@@ -1,0 +1,21 @@
+# Windows 上装得上、测试过、自检/凭据/录音状态不崩。云端机器没有声卡，真录音要在实机上试。
+name: windows
+on: [push, workflow_dispatch]
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: tzutil /s "China Standard Time"  # 录音按本机时间命名，用例按北京时间写
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --group dev
+      - run: uv run pytest -q
+        env: {PYTHONUTF8: "1"}  # 正式入口 cli.main 会自己切 UTF-8；测试直接 import 模块，要手动开
+      - name: smoke
+        shell: pwsh
+        run: |
+          uv run scribe doctor
+          uv run python -X utf8 -c "from scribe import config; config.set_key('asr', 'k-测试'); assert config.get_key('asr') == 'k-测试'; print('keyring ok')"
+          uv run python -X utf8 -c "import os; from scribe import record; assert record.alive(os.getpid()) and not record.alive(999999); print('alive ok')"
+          uv run python -X utf8 -c "from scribe import recorder, web, wrec; assert recorder.status()['installed'] is False; print('import ok')"
+          uv run python -c "import sys; from scribe import cli; sys.argv=['scribe','doctor']; cli.main()"
